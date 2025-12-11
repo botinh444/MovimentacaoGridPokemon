@@ -1,0 +1,580 @@
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.KeyEvent;
+import java.awt.event.KeyListener;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+class PokemonSnakeGame {
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            JFrame frame = new JFrame("Pikachu Snake Adventure");
+            SnakeGamePanel gamePanel = new SnakeGamePanel();
+            frame.add(gamePanel);
+            frame.setSize(500, 400);
+            frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+            frame.setLocationRelativeTo(null);
+            frame.setVisible(true);
+            gamePanel.requestFocusInWindow();
+        });
+    }
+}
+
+class SnakeGamePanel extends JPanel implements KeyListener {
+    private final int GRID_SIZE = 30;
+    private final int PANEL_WIDTH = 450;
+    private final int PANEL_HEIGHT = 360;
+
+    private List<Point> snake = new ArrayList<>();
+    private String direction = "RIGHT";
+    private String nextDirection = "RIGHT";
+    private boolean gameOver = false;
+    private int score = 0;
+
+    private Point pokebola;
+    private Point medalha;
+    private List<Mewtwo> mewtwos = new ArrayList<>();
+    private List<Rectangle> obstaculos = new ArrayList<>();
+    private Random random = new Random();
+
+    private final Color GRASS_COLOR = new Color(50, 180, 75);
+    private final Color SNAKE_HEAD_COLOR = Color.YELLOW;
+    private final Color SNAKE_BODY_COLOR = new Color(255, 255, 150);
+
+    private Image pikachuImage;
+    private Image mewtwoImage;
+    private Image pokebolaImage;
+    private Image medalhaImage;
+    private Image centroPokemonImage;
+    private Image arbustoImage;
+    private Image pedraImage;
+    private Image lagoImage;
+    private Image snakeBodyImage;
+
+    public SnakeGamePanel() {
+        setBackground(Color.BLACK);
+        setFocusable(true);
+        addKeyListener(this);
+        setPreferredSize(new Dimension(PANEL_WIDTH, PANEL_HEIGHT));
+
+        initializeObstaculos();
+        initializeGame();
+        loadImages();
+
+        Timer gameTimer = new Timer(400, e -> updateGame());
+        gameTimer.start();
+
+        Timer mewtwoTimer = new Timer(800, e -> moveMewtwos());
+        mewtwoTimer.start();
+    }
+
+    private void initializeObstaculos() {
+        obstaculos.clear();
+
+        obstaculos.add(new Rectangle(4 * GRID_SIZE, 2 * GRID_SIZE, GRID_SIZE, GRID_SIZE));
+        obstaculos.add(new Rectangle(5 * GRID_SIZE, 2 * GRID_SIZE, GRID_SIZE, GRID_SIZE));
+        obstaculos.add(new Rectangle(4 * GRID_SIZE, 3 * GRID_SIZE, GRID_SIZE, GRID_SIZE));
+        obstaculos.add(new Rectangle(5 * GRID_SIZE, 3 * GRID_SIZE, GRID_SIZE, GRID_SIZE));
+
+        obstaculos.add(new Rectangle(1 * GRID_SIZE, 5 * GRID_SIZE, GRID_SIZE, GRID_SIZE));
+        obstaculos.add(new Rectangle(7 * GRID_SIZE, 2 * GRID_SIZE, GRID_SIZE, GRID_SIZE));
+        obstaculos.add(new Rectangle(6 * GRID_SIZE, 7 * GRID_SIZE, GRID_SIZE, GRID_SIZE));
+        obstaculos.add(new Rectangle(2 * GRID_SIZE, 8 * GRID_SIZE, GRID_SIZE, GRID_SIZE));
+
+        obstaculos.add(new Rectangle(0 * GRID_SIZE, 0 * GRID_SIZE, GRID_SIZE, GRID_SIZE));
+        obstaculos.add(new Rectangle(8 * GRID_SIZE, 0 * GRID_SIZE, GRID_SIZE, GRID_SIZE));
+        obstaculos.add(new Rectangle(5 * GRID_SIZE, 9 * GRID_SIZE, GRID_SIZE, GRID_SIZE));
+        obstaculos.add(new Rectangle(1 * GRID_SIZE, 10 * GRID_SIZE, GRID_SIZE, GRID_SIZE));
+
+        obstaculos.add(new Rectangle(10 * GRID_SIZE, 6 * GRID_SIZE, GRID_SIZE, GRID_SIZE));
+        obstaculos.add(new Rectangle(11 * GRID_SIZE, 6 * GRID_SIZE, GRID_SIZE, GRID_SIZE));
+        obstaculos.add(new Rectangle(10 * GRID_SIZE, 7 * GRID_SIZE, GRID_SIZE, GRID_SIZE));
+        obstaculos.add(new Rectangle(11 * GRID_SIZE, 7 * GRID_SIZE, GRID_SIZE, GRID_SIZE));
+    }
+
+    private void loadImages() {
+        try {
+            java.net.URL pikachuUrl = getClass().getResource("/pikachu.png");
+            if (pikachuUrl != null) {
+                ImageIcon icon = new ImageIcon(pikachuUrl);
+                pikachuImage = icon.getImage().getScaledInstance(GRID_SIZE, GRID_SIZE, Image.SCALE_SMOOTH);
+            }
+
+            java.net.URL snakeBodyUrl = getClass().getResource("/snake_body.png");
+            if (snakeBodyUrl != null) {
+                ImageIcon icon = new ImageIcon(snakeBodyUrl);
+                snakeBodyImage = icon.getImage().getScaledInstance(GRID_SIZE, GRID_SIZE, Image.SCALE_SMOOTH);
+            }
+
+            java.net.URL mewtwoUrl = getClass().getResource("/mewtwo.png");
+            if (mewtwoUrl != null) {
+                ImageIcon icon = new ImageIcon(mewtwoUrl);
+                mewtwoImage = icon.getImage().getScaledInstance(GRID_SIZE, GRID_SIZE, Image.SCALE_SMOOTH);
+            }
+
+            java.net.URL pokebolaUrl = getClass().getResource("/pokebola.png");
+            if (pokebolaUrl != null) {
+                ImageIcon icon = new ImageIcon(pokebolaUrl);
+                pokebolaImage = icon.getImage().getScaledInstance(20, 20, Image.SCALE_SMOOTH);
+            }
+
+            java.net.URL medalhaUrl = getClass().getResource("/medalha.png");
+            if (medalhaUrl != null) {
+                ImageIcon icon = new ImageIcon(medalhaUrl);
+                medalhaImage = icon.getImage().getScaledInstance(25, 25, Image.SCALE_SMOOTH);
+            }
+
+            java.net.URL centroUrl = getClass().getResource("/centro_pokemon.png");
+            if (centroUrl != null) {
+                ImageIcon icon = new ImageIcon(centroUrl);
+                centroPokemonImage = icon.getImage().getScaledInstance(2 * GRID_SIZE, 2 * GRID_SIZE, Image.SCALE_SMOOTH);
+            }
+
+            java.net.URL arbustoUrl = getClass().getResource("/arbusto.png");
+            if (arbustoUrl != null) {
+                ImageIcon icon = new ImageIcon(arbustoUrl);
+                arbustoImage = icon.getImage().getScaledInstance(GRID_SIZE, GRID_SIZE, Image.SCALE_SMOOTH);
+            }
+
+            java.net.URL pedraUrl = getClass().getResource("/pedra.png");
+            if (pedraUrl != null) {
+                ImageIcon icon = new ImageIcon(pedraUrl);
+                pedraImage = icon.getImage().getScaledInstance(GRID_SIZE, GRID_SIZE, Image.SCALE_SMOOTH);
+            }
+
+            java.net.URL lagoUrl = getClass().getResource("/lago.png");
+            if (lagoUrl != null) {
+                ImageIcon icon = new ImageIcon(lagoUrl);
+                lagoImage = icon.getImage().getScaledInstance(2 * GRID_SIZE, 2 * GRID_SIZE, Image.SCALE_SMOOTH);
+            }
+
+        } catch (Exception e) {
+            System.out.println("Erro ao carregar imagens: " + e.getMessage());
+        }
+    }
+
+    private void initializeGame() {
+        snake.clear();
+        snake.add(new Point(1 * GRID_SIZE, 3 * GRID_SIZE));
+        snake.add(new Point(0 * GRID_SIZE, 3 * GRID_SIZE));
+        snake.add(new Point(-1 * GRID_SIZE, 3 * GRID_SIZE));
+
+        direction = "RIGHT";
+        nextDirection = "RIGHT";
+        gameOver = false;
+        score = 0;
+
+        generatePokebola();
+        generateMedalha();
+
+        mewtwos.clear();
+
+        mewtwos.add(new Mewtwo(8 * GRID_SIZE, 2 * GRID_SIZE));
+        mewtwos.add(new Mewtwo(5 * GRID_SIZE, 6 * GRID_SIZE));
+        mewtwos.add(new Mewtwo(11 * GRID_SIZE, 8 * GRID_SIZE));
+    }
+
+    private void generatePokebola() {
+        int tentativas = 0;
+        while (tentativas < 100) {
+            int x = random.nextInt(PANEL_WIDTH / GRID_SIZE) * GRID_SIZE;
+            int y = random.nextInt(PANEL_HEIGHT / GRID_SIZE) * GRID_SIZE;
+
+            if (isValidPosition(x, y)) {
+                pokebola = new Point(x, y);
+                return;
+            }
+            tentativas++;
+        }
+        pokebola = new Point(10 * GRID_SIZE, 5 * GRID_SIZE);
+    }
+
+    private void generateMedalha() {
+        int tentativas = 0;
+        while (tentativas < 100) {
+            int x = random.nextInt(PANEL_WIDTH / GRID_SIZE) * GRID_SIZE;
+            int y = random.nextInt(PANEL_HEIGHT / GRID_SIZE) * GRID_SIZE;
+
+            if (isValidPosition(x, y) && !(pokebola != null && pokebola.x == x && pokebola.y == y)) {
+                medalha = new Point(x, y);
+                return;
+            }
+            tentativas++;
+        }
+    }
+
+    private boolean isValidPosition(int x, int y) {
+        for (Point segment : snake) {
+            if (segment.x == x && segment.y == y) {
+                return false;
+            }
+        }
+
+        for (Mewtwo mewtwo : mewtwos) {
+            if (mewtwo.x == x && mewtwo.y == y) {
+                return false;
+            }
+        }
+
+        Rectangle testRect = new Rectangle(x, y, GRID_SIZE, GRID_SIZE);
+        for (Rectangle obstaculo : obstaculos) {
+            if (obstaculo.intersects(testRect)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private void updateGame() {
+        if (gameOver) return;
+
+        direction = nextDirection;
+
+        Point newHead = new Point(snake.get(0));
+        switch (direction) {
+            case "UP":
+                newHead.y -= GRID_SIZE;
+                break;
+            case "DOWN":
+                newHead.y += GRID_SIZE;
+                break;
+            case "LEFT":
+                newHead.x -= GRID_SIZE;
+                break;
+            case "RIGHT":
+                newHead.x += GRID_SIZE;
+                break;
+        }
+
+        if (checkCollision(newHead)) {
+            gameOver = true;
+            repaint();
+            return;
+        }
+
+        boolean atePokebola = false;
+        if (pokebola != null && newHead.x == pokebola.x && newHead.y == pokebola.y) {
+            atePokebola = true;
+            score += 10;
+            generatePokebola();
+        }
+
+        snake.add(0, newHead);
+        if (!atePokebola) {
+            snake.remove(snake.size() - 1);
+        }
+
+        if (medalha != null && newHead.x == medalha.x && newHead.y == medalha.y) {
+            score += 50;
+            medalha = null;
+            Timer medalTimer = new Timer(3000, e -> generateMedalha());
+            medalTimer.setRepeats(false);
+            medalTimer.start();
+        }
+
+        repaint();
+    }
+
+    private boolean checkCollision(Point newHead) {
+        if (newHead.x < 0 || newHead.x >= PANEL_WIDTH ||
+                newHead.y < 0 || newHead.y >= PANEL_HEIGHT) {
+            return true;
+        }
+
+        for (int i = 1; i < snake.size(); i++) {
+            if (snake.get(i).x == newHead.x && snake.get(i).y == newHead.y) {
+                return true;
+            }
+        }
+
+        for (Mewtwo mewtwo : mewtwos) {
+            if (newHead.x == mewtwo.x && newHead.y == mewtwo.y) {
+                return true;
+            }
+        }
+
+        Rectangle headRect = new Rectangle(newHead.x, newHead.y, GRID_SIZE, GRID_SIZE);
+        for (Rectangle obstaculo : obstaculos) {
+            if (obstaculo.intersects(headRect)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void moveMewtwos() {
+        if (gameOver) return;
+
+        for (Mewtwo mewtwo : mewtwos) {
+            if (mewtwo.cooldownMovimento > 0) {
+                mewtwo.cooldownMovimento--;
+                continue;
+            }
+
+            List<String> possibleDirections = new ArrayList<>();
+
+            if (canMewtwoMoveTo(mewtwo.x, mewtwo.y - GRID_SIZE, mewtwo)) {
+                possibleDirections.add("UP");
+            }
+            if (canMewtwoMoveTo(mewtwo.x, mewtwo.y + GRID_SIZE, mewtwo)) {
+                possibleDirections.add("DOWN");
+            }
+            if (canMewtwoMoveTo(mewtwo.x - GRID_SIZE, mewtwo.y, mewtwo)) {
+                possibleDirections.add("LEFT");
+            }
+            if (canMewtwoMoveTo(mewtwo.x + GRID_SIZE, mewtwo.y, mewtwo)) {
+                possibleDirections.add("RIGHT");
+            }
+
+            if (!possibleDirections.isEmpty()) {
+                String chosenDirection = possibleDirections.get(random.nextInt(possibleDirections.size()));
+                switch (chosenDirection) {
+                    case "UP":
+                        mewtwo.y -= GRID_SIZE;
+                        break;
+                    case "DOWN":
+                        mewtwo.y += GRID_SIZE;
+                        break;
+                    case "LEFT":
+                        mewtwo.x -= GRID_SIZE;
+                        break;
+                    case "RIGHT":
+                        mewtwo.x += GRID_SIZE;
+                        break;
+                }
+            }
+
+            mewtwo.cooldownMovimento = 1;
+        }
+    }
+
+    private boolean canMewtwoMoveTo(int x, int y, Mewtwo currentMewtwo) {
+        if (x < 0 || x >= PANEL_WIDTH || y < 0 || y >= PANEL_HEIGHT) {
+            return false;
+        }
+
+        Rectangle testRect = new Rectangle(x, y, GRID_SIZE, GRID_SIZE);
+        for (Rectangle obstaculo : obstaculos) {
+            if (obstaculo.intersects(testRect)) {
+                return false;
+            }
+        }
+
+        for (Mewtwo other : mewtwos) {
+            if (other != currentMewtwo && other.x == x && other.y == y) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+
+        drawEnvironment(g);
+        drawObstaculos(g);
+        drawCollectibles(g);
+        drawMewtwos(g);
+        drawSnake(g);
+
+        if (gameOver) {
+            drawGameOver(g);
+        }
+
+        drawHUD(g);
+    }
+
+    private void drawEnvironment(Graphics g) {
+        for (int row = 0; row < PANEL_HEIGHT / GRID_SIZE; row++) {
+            for (int col = 0; col < PANEL_WIDTH / GRID_SIZE; col++) {
+                int tileX = col * GRID_SIZE;
+                int tileY = row * GRID_SIZE;
+
+                g.setColor(GRASS_COLOR);
+                g.fillRect(tileX, tileY, GRID_SIZE, GRID_SIZE);
+
+                g.setColor(new Color(50, 150, 65));
+                for (int i = 0; i < 2; i++) {
+                    int bladeX = tileX + 5 + (i * 10);
+                    g.drawLine(bladeX, tileY + GRID_SIZE, bladeX, tileY + GRID_SIZE - 4 - (i % 2) * 2);
+                }
+            }
+        }
+    }
+
+    private void drawObstaculos(Graphics g) {
+        for (Rectangle obstaculo : obstaculos) {
+            int x = obstaculo.x;
+            int y = obstaculo.y;
+
+            if ((x == 4 * GRID_SIZE && y == 2 * GRID_SIZE) ||
+                    (x == 5 * GRID_SIZE && y == 2 * GRID_SIZE) ||
+                    (x == 4 * GRID_SIZE && y == 3 * GRID_SIZE) ||
+                    (x == 5 * GRID_SIZE && y == 3 * GRID_SIZE)) {
+                if (centroPokemonImage != null) {
+                    g.drawImage(centroPokemonImage, 4 * GRID_SIZE, 2 * GRID_SIZE, this);
+                }
+            }
+            else if ((x == 10 * GRID_SIZE && y == 6 * GRID_SIZE) ||
+                    (x == 11 * GRID_SIZE && y == 6 * GRID_SIZE) ||
+                    (x == 10 * GRID_SIZE && y == 7 * GRID_SIZE) ||
+                    (x == 11 * GRID_SIZE && y == 7 * GRID_SIZE)) {
+                if (lagoImage != null) {
+                    g.drawImage(lagoImage, 10 * GRID_SIZE, 6 * GRID_SIZE, this);
+                }
+            }
+            else if (x == 1 * GRID_SIZE && y == 5 * GRID_SIZE) {
+                if (arbustoImage != null) {
+                    g.drawImage(arbustoImage, x, y, this);
+                }
+            }
+            else if (x == 7 * GRID_SIZE && y == 2 * GRID_SIZE) {
+                if (arbustoImage != null) {
+                    g.drawImage(arbustoImage, x, y, this);
+                }
+            }
+            else if (x == 6 * GRID_SIZE && y == 7 * GRID_SIZE) {
+                if (arbustoImage != null) {
+                    g.drawImage(arbustoImage, x, y, this);
+                }
+            }
+            else if (x == 2 * GRID_SIZE && y == 8 * GRID_SIZE) {
+                if (arbustoImage != null) {
+                    g.drawImage(arbustoImage, x, y, this);
+                }
+            }
+            else if (x == 0 * GRID_SIZE && y == 0 * GRID_SIZE) {
+                if (pedraImage != null) {
+                    g.drawImage(pedraImage, x, y, this);
+                }
+            }
+            else if (x == 8 * GRID_SIZE && y == 0 * GRID_SIZE) {
+                if (pedraImage != null) {
+                    g.drawImage(pedraImage, x, y, this);
+                }
+            }
+            else if (x == 5 * GRID_SIZE && y == 9 * GRID_SIZE) {
+                if (pedraImage != null) {
+                    g.drawImage(pedraImage, x, y, this);
+                }
+            }
+            else if (x == 1 * GRID_SIZE && y == 10 * GRID_SIZE) {
+                if (pedraImage != null) {
+                    g.drawImage(pedraImage, x, y, this);
+                }
+            }
+        }
+    }
+
+    private void drawCollectibles(Graphics g) {
+        if (pokebola != null && pokebolaImage != null) {
+            g.drawImage(pokebolaImage, pokebola.x + 5, pokebola.y + 5, this);
+        }
+
+        if (medalha != null && medalhaImage != null) {
+            g.drawImage(medalhaImage, medalha.x + 3, medalha.y + 3, this);
+        }
+    }
+
+    private void drawSnake(Graphics g) {
+        for (int i = 0; i < snake.size(); i++) {
+            Point segment = snake.get(i);
+
+            if (i == 0) {
+                if (pikachuImage != null) {
+                    g.drawImage(pikachuImage, segment.x, segment.y, this);
+                } else {
+                    g.setColor(SNAKE_HEAD_COLOR);
+                    g.fillOval(segment.x, segment.y, GRID_SIZE, GRID_SIZE);
+                }
+            } else {
+                if (snakeBodyImage != null) {
+                    g.drawImage(snakeBodyImage, segment.x, segment.y, this);
+                } else {
+                    g.setColor(SNAKE_BODY_COLOR);
+                    g.fillOval(segment.x + 2, segment.y + 2, GRID_SIZE - 4, GRID_SIZE - 4);
+                }
+            }
+        }
+    }
+
+    private void drawMewtwos(Graphics g) {
+        for (Mewtwo mewtwo : mewtwos) {
+            if (mewtwoImage != null) {
+                g.drawImage(mewtwoImage, mewtwo.x, mewtwo.y, this);
+            } else {
+                g.setColor(new Color(128, 0, 128));
+                g.fillOval(mewtwo.x, mewtwo.y, GRID_SIZE, GRID_SIZE);
+            }
+        }
+    }
+
+    private void drawHUD(Graphics g) {
+        g.setColor(Color.WHITE);
+        g.setFont(new Font("Arial", Font.BOLD, 14));
+        g.drawString("Pontuação: " + score, 10, 20);
+        g.drawString("Comprimento: " + snake.size(), 10, 40);
+    }
+
+    private void drawGameOver(Graphics g) {
+        g.setColor(new Color(0, 0, 0, 180));
+        g.fillRect(PANEL_WIDTH/2 - 150, PANEL_HEIGHT/2 - 80, 300, 160);
+
+        g.setColor(Color.RED);
+        g.setFont(new Font("Arial", Font.BOLD, 24));
+        g.drawString("GAME OVER", PANEL_WIDTH/2 - 70, PANEL_HEIGHT/2 - 30);
+
+        g.setColor(Color.WHITE);
+        g.setFont(new Font("Arial", Font.PLAIN, 14));
+        g.drawString("Pontuação Final: " + score, PANEL_WIDTH/2 - 60, PANEL_HEIGHT/2);
+        g.drawString("Comprimento: " + snake.size(), PANEL_WIDTH/2 - 50, PANEL_HEIGHT/2 + 20);
+        g.drawString("Pressione R para jogar novamente", PANEL_WIDTH/2 - 120, PANEL_HEIGHT/2 + 50);
+    }
+
+    @Override
+    public void keyPressed(KeyEvent e) {
+        if (gameOver && e.getKeyCode() == KeyEvent.VK_R) {
+            initializeGame();
+            return;
+        }
+
+        switch (e.getKeyCode()) {
+            case KeyEvent.VK_UP:
+                if (!direction.equals("DOWN")) nextDirection = "UP";
+                break;
+            case KeyEvent.VK_DOWN:
+                if (!direction.equals("UP")) nextDirection = "DOWN";
+                break;
+            case KeyEvent.VK_LEFT:
+                if (!direction.equals("RIGHT")) nextDirection = "LEFT";
+                break;
+            case KeyEvent.VK_RIGHT:
+                if (!direction.equals("LEFT")) nextDirection = "RIGHT";
+                break;
+        }
+    }
+
+    @Override
+    public void keyReleased(KeyEvent e) {}
+
+    @Override
+    public void keyTyped(KeyEvent e) {}
+}
+
+class Mewtwo {
+    int x, y;
+    int direction;
+    int cooldownMovimento;
+
+    public Mewtwo(int x, int y) {
+        this.x = x;
+        this.y = y;
+        this.direction = 1;
+        this.cooldownMovimento = 0;
+    }
+}
